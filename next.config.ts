@@ -9,8 +9,12 @@ const nextConfig: NextConfig = {
   // Enable standalone output for Docker deployment
   output: 'standalone',
 
-  // Image optimization configuration
+  // Images load straight from TMDB at the size that fits (see the loader).
+  // A custom loader also turns off /_next/image, which a scraper flooded
+  // until the container's health check failed (Dec 2026).
   images: {
+    loader: 'custom',
+    loaderFile: './src/lib/tmdb-image-loader.ts',
     remotePatterns: [
       {
         protocol: 'https',

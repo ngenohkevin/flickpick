@@ -67,8 +67,9 @@ FROM node:20-alpine AS runner
 
 WORKDIR /app
 
-# Install dependencies for sharp (Next.js image optimization)
-RUN apk add --no-cache libc6-compat
+# libc6-compat for Alpine; tini runs as PID 1 so killed health-check
+# probes get reaped (Node as PID 1 left them as zombies)
+RUN apk add --no-cache libc6-compat tini
 
 # Set environment variables
 ENV NODE_ENV=production
@@ -97,9 +98,13 @@ USER nextjs
 # Expose the port
 EXPOSE 3000
 
-# Health check (use 127.0.0.1 instead of localhost to avoid IPv6 issues)
-HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
-  CMD wget --no-verbose --tries=1 --spider http://127.0.0.1:3000/ || exit 1
+# Health check (use 127.0.0.1 instead of localhost to avoid IPv6 issues).
+# /api/health is a no-op route; / rendered the whole homepage. The old
+# 3 s x 3 check let swarm kill the app during a burst of traffic (78 kills
+# in Dec 2026); a truly hung app is still replaced, after about 2.5 min.
+HEALTHCHECK --interval=30s --timeout=10s --start-period=20s --retries=5 \
+  CMD wget --no-verbose --tries=1 --spider http://127.0.0.1:3000/api/health || exit 1
 
-# Start the application
+# Start the application under tini
+ENTRYPOINT ["/sbin/tini", "--"]
 CMD ["node", "server.js"]
