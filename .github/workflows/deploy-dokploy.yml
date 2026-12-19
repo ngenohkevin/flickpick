@@ -10,7 +10,7 @@ on:
 env:
   REGISTRY: ghcr.io
   IMAGE_NAME: ${{ github.repository }}
-  NODE_VERSION: '20.9.0'
+  NODE_VERSION: '22'
 
 jobs:
   build-and-deploy:
