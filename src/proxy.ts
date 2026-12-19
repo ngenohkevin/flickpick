@@ -18,11 +18,28 @@ export function legacyRedirect(request: NextRequest): NextResponse | null {
   return NextResponse.redirect(`${SITE_URL}${pathname}${search}`, 301);
 }
 
+/**
+ * Images load straight from TMDB (custom loader), so Next's optimizer is
+ * off. A scraper on ~57k IPs still floods /_next/image in bursts of ~30
+ * requests a second; rendering the not-found page for each hit cost ~40 ms
+ * and queued bursts for up to a minute. A bare 404 here costs next to
+ * nothing.
+ */
+export const IMAGE_OPTIMIZER_PATH = '/_next/image';
+
 export default function proxy(request: NextRequest) {
+  if (request.nextUrl.pathname === IMAGE_OPTIMIZER_PATH) {
+    return new NextResponse(null, { status: 404 });
+  }
   return legacyRedirect(request) ?? NextResponse.next();
 }
 
-// Only run for the legacy hosts; the canonical domain never enters the proxy.
+// The legacy hosts, plus /_next/image on any host. Other pages on the
+// canonical domain never enter the proxy. (Literal strings only: Next reads
+// the matcher at build time and ignores variables.)
 export const config = {
-  matcher: [{ source: '/:path*', has: [{ type: 'host', value: '(www\\.)?flickpick\\.site' }] }],
+  matcher: [
+    '/_next/image',
+    { source: '/:path*', has: [{ type: 'host', value: '(www\\.)?flickpick\\.site' }] },
+  ],
 };
